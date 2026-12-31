@@ -26,6 +26,11 @@
 const result = document.getElementById("result");
 const preview = document.getElementById("preview");
 
+// Phone photos can be several MB. The model looks at 224 px, so shrink the
+// photo to 1024 px on its longest side before sending it.
+const MAX_SIDE = 1024;
+const QUALITY = 0.85;
+
 function show(title, steps = [], note = "") {
   const h = document.createElement("h2");
   h.textContent = title;
@@ -41,15 +46,41 @@ function show(title, steps = [], note = "") {
   result.replaceChildren(h, ul, p);
 }
 
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1) {
+    bitmap.close();
+    return file;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext("2d");
+  // JPEG has no transparency, so paint the background white first.
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", QUALITY));
+  return blob || file;
+}
+
 document.getElementById("photo").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
-  URL.revokeObjectURL(preview.src);
-  preview.src = URL.createObjectURL(file);
-  preview.hidden = false;
   show("Checking...");
+  let upload = file;
+  try {
+    upload = await shrink(file);
+  } catch {
+    // An older browser that cannot resize: send the photo as it is.
+  }
+  URL.revokeObjectURL(preview.src);
+  preview.src = URL.createObjectURL(upload);
+  preview.hidden = false;
   const body = new FormData();
-  body.append("file", file);
+  body.append("file", upload, upload === file ? file.name : "photo.jpg");
   try {
     const response = await fetch("/predict", { method: "POST", body });
     const data = await response.json();
