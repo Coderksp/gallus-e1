@@ -38,6 +38,23 @@ uvicorn api.main:app --reload
 
 Open http://localhost:8000. Until you train a model, the page will tell you there isn't one.
 
+## Run with Docker
+
+You need Docker. Build the image once, then start the API and the web page with
+one command. The model stays outside the image: mount your `models` folder into
+the container so the image can be shared and the model swapped without a rebuild.
+
+```bash
+docker build -t gallus-e1 .
+docker run --rm -p 8000:8000 -v "$PWD/models:/app/models" gallus-e1
+```
+
+Open http://localhost:8000. Put `model.onnx` in `models/` before starting (see
+[Get the trained model](#get-the-trained-model)); if the folder is empty or
+missing, the page will tell you there is no model. On Windows, use
+`-v "%cd%\models:/app/models"` in Command Prompt or
+`-v "${PWD}\models:/app/models"` in PowerShell.
+
 ## Get the trained model
 
 Download `model.onnx` from the latest [release](../../releases) into a folder named `models`, then restart the API.
