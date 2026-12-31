@@ -60,3 +60,26 @@ def test_rejects_a_file_that_is_not_a_photo(model):
 
 def test_prepare_shape():
     assert main.prepare(photo()["file"][1]).shape == (1, 3, main.SIZE, main.SIZE)
+
+
+def test_returns_tamil_advice_alongside_english(model):
+    model([0.94, 0.02, 0.02, 0.02])
+    body = client.post("/predict", files=photo()).json()
+    assert body["advice_ta"]["title"] == main.ADVICE["translations"]["ta"]["results"]["cocci"]["title"]
+    assert body["advice_ta"]["steps"]
+    assert body["advice_ta"]["title"] != body["advice"]["title"]
+
+
+def test_every_result_has_tamil_advice():
+    english = main.ADVICE["results"]
+    tamil = main.ADVICE["translations"]["ta"]["results"]
+    assert set(tamil) == set(english)
+    for name, advice in english.items():
+        assert len(tamil[name]["steps"]) == len(advice["steps"])
+        assert tamil[name]["urgency"] == advice["urgency"]
+
+
+def test_home_page_has_a_tamil_language_switch():
+    page = client.get("/").text
+    assert '<select id="language"' in page
+    assert "தமிழ்" in page
