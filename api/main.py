@@ -50,6 +50,14 @@ def predict(batch):
     return exp / exp.sum()
 
 
+def advice_for(result, language="en"):
+    """Advice for a result, in English or a translation from advice.json."""
+    if language == "en":
+        return ADVICE["results"][result]
+    translated = ADVICE.get("translations", {}).get(language, {}).get("results", {})
+    return translated.get(result, ADVICE["results"][result])
+
+
 @app.get("/")
 def home():
     return FileResponse(ROOT / "web" / "index.html")
@@ -80,6 +88,7 @@ def predict_image(file: UploadFile = File(...)):
         "result": result,
         "confidence": round(confidence, 3),
         "scores": {name: round(float(s), 3) for name, s in zip(CLASSES, scores)},
-        "advice": ADVICE["results"][result],
+        "advice": advice_for(result),
+        "advice_ta": advice_for(result, "ta"),
         "vet_reviewed": ADVICE["vet_reviewed"],
     }

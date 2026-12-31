@@ -13,18 +13,76 @@
   img { width: 100%; border-radius: 10px; margin-top: 16px; }
   #result { margin-top: 16px; }
   .note { font-size: 16px; color: #4c5a50; }
+  .row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #c9d6cc; background: #fff; color: #1d2b20; }
 </style>
 </head>
 <body>
-<h1>Check droppings for signs of disease</h1>
-<p>Take a close photo of one fresh dropping, in daylight.</p>
-<label>Take or choose a photo<input id="photo" type="file" accept="image/*"></label>
+<div class="row">
+<select id="language" aria-label="Language">
+<option value="en">English</option>
+<option value="ta">தமிழ்</option>
+</select>
+</div>
+<h1 id="heading">Check droppings for signs of disease</h1>
+<p id="intro">Take a close photo of one fresh dropping, in daylight.</p>
+<label><span id="choose">Take or choose a photo</span><input id="photo" type="file" accept="image/*"></label>
 <img id="preview" alt="Your photo" hidden>
 <div id="result" role="status"></div>
-<p class="note">Gallus E-1 is an early research project. It can be wrong and does not replace a vet.</p>
+<p class="note" id="disclaimer">Gallus E-1 is an early research project. It can be wrong and does not replace a vet.</p>
 <script>
+const TEXT = {
+  en: {
+    title: "Gallus E-1",
+    heading: "Check droppings for signs of disease",
+    intro: "Take a close photo of one fresh dropping, in daylight.",
+    choose: "Take or choose a photo",
+    preview: "Your photo",
+    checking: "Checking...",
+    couldNotCheck: "Could not check this photo",
+    couldNotConnect: "Could not connect",
+    tryAgain: "Check your internet and try again.",
+    unreviewed: "A vet has not reviewed this advice yet.",
+    disclaimer: "Gallus E-1 is an early research project. It can be wrong and does not replace a vet.",
+    tooLarge: "Photo is too large. The limit is 10 MB.",
+    notPhoto: "Could not read that file as a photo.",
+    noModel: "No trained model yet. See 'Train the model' in the README.",
+    failed: "Something went wrong. Try again.",
+  },
+  ta: {
+    title: "காலஸ் இ-1",
+    heading: "நோயின் அறிகுறிகளுக்காகக் கோழிச் சாணத்தைப் பாருங்கள்",
+    intro: "பகல் வெளிச்சத்தில், ஒரு புதிய சாணத்தை நெருக்கமாகப் படம் எடுங்கள்.",
+    choose: "படம் எடுக்க அல்லது தேர்வு செய்ய",
+    preview: "உங்கள் படம்",
+    checking: "சரிபார்க்கிறது...",
+    couldNotCheck: "இந்தப் படத்தைச் சரிபார்க்க இயலவில்லை",
+    couldNotConnect: "இணையத்துடன் இணைக்க இயலவில்லை",
+    tryAgain: "இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.",
+    unreviewed: "இந்த ஆலோசனையை மருத்துவர் இன்னும் சரிபார்க்கவில்லை.",
+    disclaimer: "காலஸ் இ-1 ஒரு ஆரம்பகால ஆய்வுத் திட்டம். இது தவறாக இருக்கலாம்; மருத்துவருக்கு மாற்றல்ல.",
+    tooLarge: "படம் மிகப் பெரியது. அதிகபட்சம் 10 MB.",
+    notPhoto: "இந்தக் கோப்பைப் படமாகப் படிக்க இயலவில்லை.",
+    noModel: "பயிற்சி பெற்ற மாதிரி இன்னும் இல்லை. README-வில் 'Train the model' பாருங்கள்.",
+    failed: "ஏதோ தவறு நடந்தது. மீண்டும் முயலுங்கள்.",
+  },
+};
+
 const result = document.getElementById("result");
 const preview = document.getElementById("preview");
+const heading = document.getElementById("heading");
+const intro = document.getElementById("intro");
+const choose = document.getElementById("choose");
+const disclaimer = document.getElementById("disclaimer");
+const languagePicker = document.getElementById("language");
+
+let language = "en";
+let advice = null;
+let errorStatus = null;
+
+function t(key) {
+  return TEXT[language][key] ?? TEXT.en[key];
+}
 
 function show(title, steps = [], note = "") {
   const h = document.createElement("h2");
@@ -41,26 +99,67 @@ function show(title, steps = [], note = "") {
   result.replaceChildren(h, ul, p);
 }
 
+function showAdvice() {
+  const current = advice[language] ?? advice.en;
+  show(current.title, current.steps, advice.vet_reviewed ? "" : t("unreviewed"));
+}
+
+function showError(status) {
+  if (status === -1) return show(t("couldNotConnect"), [t("tryAgain")]);
+  const detail = status === 413 ? t("tooLarge")
+    : status === 400 ? t("notPhoto")
+    : status === 503 ? t("noModel")
+    : t("failed");
+  show(t("couldNotCheck"), [detail]);
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.title = t("title");
+  heading.textContent = t("heading");
+  intro.textContent = t("intro");
+  choose.textContent = t("choose");
+  disclaimer.textContent = t("disclaimer");
+  preview.alt = t("preview");
+  if (advice) showAdvice();
+  else if (errorStatus !== null) showError(errorStatus);
+}
+
+languagePicker.addEventListener("change", (event) => {
+  language = event.target.value;
+  applyLanguage();
+});
+
 document.getElementById("photo").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
   URL.revokeObjectURL(preview.src);
   preview.src = URL.createObjectURL(file);
   preview.hidden = false;
-  show("Checking...");
+  show(t("checking"));
   const body = new FormData();
   body.append("file", file);
   try {
     const response = await fetch("/predict", { method: "POST", body });
     const data = await response.json();
-    if (!response.ok) return show("Could not check this photo", [String(data.detail)]);
-    const note = data.vet_reviewed ? "" : "A vet has not reviewed this advice yet.";
-    show(data.advice.title, data.advice.steps, note);
+    if (!response.ok) {
+      advice = null;
+      errorStatus = response.status;
+      showError(errorStatus);
+    } else {
+      errorStatus = null;
+      advice = { en: data.advice, ta: data.advice_ta ?? data.advice, vet_reviewed: data.vet_reviewed };
+      showAdvice();
+    }
   } catch {
-    show("Could not connect", ["Check your internet and try again."]);
+    advice = null;
+    errorStatus = -1;
+    showError(errorStatus);
   }
   event.target.value = "";
 });
+
+applyLanguage();
 </script>
 </body>
 </html>
