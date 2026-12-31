@@ -1,0 +1,92 @@
+# Data -> train -> test -> quality gate -> publish the model as a release.
+# Start it from the Actions tab: "Train model" -> "Run workflow".
+name: Train model
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: Training rounds
+        default: "15"
+      min_recall:
+        description: Share of every class the model must catch (0 to 1)
+        default: "0.7"
+
+permissions:
+  contents: read
+
+concurrency: train
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      EPOCHS: ${{ inputs.epochs }}
+      MIN_RECALL: ${{ inputs.min_recall }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ml/requirements.txt -r requirements-dev.txt
+
+      - name: Restore prepared photos
+        id: photos
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: photos-${{ hashFiles('ml/get_data.py') }}
+
+      - name: Download and prepare photos
+        if: steps.photos.outputs.cache-hit != 'true'
+        run: python ml/get_data.py --out data
+
+      - name: Train
+        run: python ml/train.py --data data --epochs "$EPOCHS"
+
+      - name: Test the model inside the API
+        env:
+          REQUIRE_MODEL: "1"
+        run: python -m pytest
+
+      - name: Quality gate
+        run: python ml/check_model.py models/metrics.json --min-recall "$MIN_RECALL" --save models/report.md
+
+      - name: Show the report
+        if: always()
+        run: cat models/report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: |
+            models/model.onnx
+            models/metrics.json
+            models/report.md
+
+  publish:
+    needs: train
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: model
+          path: models
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "e1-build-${{ github.run_number }}" \
+            models/model.onnx models/metrics.json \
+            --target "${{ github.sha }}" \
+            --title "Gallus E-1, build ${{ github.run_number }}" \
+            --notes-file models/report.md

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallus E-1</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 20px; color: #1d2b20; background: #fff; }
+  h1 { font-size: 26px; line-height: 1.2; }
+  label { display: block; padding: 18px; border-radius: 10px; background: #1f6b3a; color: #fff; text-align: center; font-weight: 600; cursor: pointer; }
+  label:focus-within { outline: 3px solid #f0a500; outline-offset: 2px; }
+  input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  img { width: 100%; border-radius: 10px; margin-top: 16px; }
+  #result { margin-top: 16px; }
+  .note { font-size: 16px; color: #4c5a50; }
+</style>
+</head>
+<body>
+<h1>Check droppings for signs of disease</h1>
+<p>Take a close photo of one fresh dropping, in daylight.</p>
+<label>Take or choose a photo<input id="photo" type="file" accept="image/*"></label>
+<img id="preview" alt="Your photo" hidden>
+<div id="result" role="status"></div>
+<p class="note">Gallus E-1 is an early research project. It can be wrong and does not replace a vet.</p>
+<script>
+const result = document.getElementById("result");
+const preview = document.getElementById("preview");
+
+function show(title, steps = [], note = "") {
+  const h = document.createElement("h2");
+  h.textContent = title;
+  const ul = document.createElement("ul");
+  for (const step of steps) {
+    const li = document.createElement("li");
+    li.textContent = step;
+    ul.append(li);
+  }
+  const p = document.createElement("p");
+  p.className = "note";
+  p.textContent = note;
+  result.replaceChildren(h, ul, p);
+}
+
+document.getElementById("photo").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  URL.revokeObjectURL(preview.src);
+  preview.src = URL.createObjectURL(file);
+  preview.hidden = false;
+  show("Checking...");
+  const body = new FormData();
+  body.append("file", file);
+  try {
+    const response = await fetch("/predict", { method: "POST", body });
+    const data = await response.json();
+    if (!response.ok) return show("Could not check this photo", [String(data.detail)]);
+    const note = data.vet_reviewed ? "" : "A vet has not reviewed this advice yet.";
+    show(data.advice.title, data.advice.steps, note);
+  } catch {
+    show("Could not connect", ["Check your internet and try again."]);
+  }
+  event.target.value = "";
+});
+</script>
+</body>
+</html>

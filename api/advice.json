@@ -1,0 +1,49 @@
+{
+  "vet_reviewed": false,
+  "results": {
+    "healthy": {
+      "title": "No signs found in this photo",
+      "urgency": "watch",
+      "steps": [
+        "This does not prove the flock is healthy.",
+        "Keep watching feed and water intake, egg count and deaths.",
+        "If birds look sick or deaths rise, call a vet whatever this app says."
+      ]
+    },
+    "cocci": {
+      "title": "Possible signs of Coccidiosis",
+      "urgency": "call_vet",
+      "steps": [
+        "Call a vet to confirm before giving any medicine.",
+        "Separate birds that look sick, if you can.",
+        "Keep litter dry and fix any leaking drinkers."
+      ]
+    },
+    "salmo": {
+      "title": "Possible signs of Salmonella",
+      "urgency": "call_vet",
+      "steps": [
+        "Call a vet. A lab test is needed to confirm.",
+        "Salmonella can make people sick. Wash hands with soap after touching birds, eggs or droppings.",
+        "Separate birds that look sick, and ask the vet what to do about eggs from this flock."
+      ]
+    },
+    "ncd": {
+      "title": "Possible signs of Newcastle disease",
+      "urgency": "call_vet_now",
+      "steps": [
+        "Call a vet now. Newcastle disease can spread very fast.",
+        "Do not move birds, eggs or equipment off the farm until the vet advises.",
+        "Limit visitors, and clean footwear and hands between sheds."
+      ]
+    },
+    "unsure": {
+      "title": "Not sure",
+      "urgency": "watch",
+      "steps": [
+        "Take another photo: one fresh dropping, close up, in daylight.",
+        "If birds look sick or deaths rise, do not wait for the app. Call a vet."
+      ]
+    }
+  }
+}
