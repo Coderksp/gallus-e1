@@ -1,6 +1,6 @@
 # Gallus E-1
 
-Open-source AI to help farmers catch poultry disease early, using a phone photo of droppings.
+Open-source AI to help farmers catch poultry disease early.
 
 The app flags possible signs of disease, suggests what to do next, and says when to call a vet. **It does not diagnose, and it does not replace a vet.**
 
